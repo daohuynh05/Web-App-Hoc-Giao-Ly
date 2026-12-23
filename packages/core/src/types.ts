@@ -142,6 +142,7 @@ export interface BadgeDefinition {
   title: string;
   description: string;
   iconSymbol: string;
+  imagePath: string;
   minXp?: number;
   minLessons?: number;
   minStreak?: number;

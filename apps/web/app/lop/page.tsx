@@ -3,23 +3,22 @@
 import React, { useId, useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  Calendar,
   CheckCircle2,
   Church,
+  Clock,
   Download,
   IdCard,
   MonitorPlay,
-  PlusCircle,
-  ShieldAlert,
-  Play,
+  Plus,
+  Printer,
 } from "lucide-react";
 import { SEED_PARISHES, SEED_PARISH_CLASSES, type StudentRosterRecord } from "@tntt/core";
-import { DivisionBadge, ModalDialog } from "@tntt/ui";
+import { ModalDialog } from "@tntt/ui";
 import { useLearner } from "@/lib/learner-store";
+import { TnttAvatar } from "@/components/tntt-avatar";
 
 export default function ParishClassesPage() {
   const { allLessons, extraAssignments, assignLessonToClass } = useLearner();
-  const tableCaptionId = useId();
   const assignFormTitleId = useId();
 
   const [selectedParishId, setSelectedParishId] = useState<string>(
@@ -37,45 +36,54 @@ export default function ParishClassesPage() {
 
   const activeClass = useMemo(() => {
     const inCurrent = classesInParish.find((c) => c.id === selectedClassId);
-    return inCurrent ?? classesInParish[0] ?? SEED_PARISH_CLASSES[0];
+    return inCurrent ?? classesInParish[0] ?? SEED_PARISH_CLASSES[0]!;
   }, [classesInParish, selectedClassId]);
+
+  const [cardStudent, setCardStudent] = useState<StudentRosterRecord | null>(null);
+  const previewStudent = cardStudent ?? activeClass.students[0] ?? null;
 
   const publishedLessons = useMemo(
     () => allLessons.filter((l) => l.status === "published"),
     [allLessons]
   );
 
-  // Modal Thẻ PIN đoàn sinh
-  const [selectedStudentCard, setSelectedStudentCard] = useState<StudentRosterRecord | null>(null);
-
-  // Modal Giao bài tập mới từ kho Learning Path / CMS
   const [assignModalOpen, setAssignModalOpen] = useState(false);
   const [chosenLessonSlug, setChosenLessonSlug] = useState<string>(
     publishedLessons[0]?.slug ?? ""
   );
   const [assignmentTitle, setAssignmentTitle] = useState("");
-  const [dueLabel, setDueLabel] = useState("Hạn: Thứ Bảy tuần tới (20:00)");
+  const [dueLabel, setDueLabel] = useState("Hạn: Chúa Nhật 07:30");
   const [catechistNote, setCatechistNote] = useState(
-    "Các em xem hết video và hoàn thành câu hỏi ôn tập trước giờ lên lớp Chúa Nhật nhé!"
+    "Các em xem hết video hoạt họa và làm câu hỏi ôn tập trước giờ sinh hoạt nhé!"
   );
 
   const mergedAssignments = useMemo(() => {
-    if (!activeClass) return [];
     const customForClass = extraAssignments.filter((a) => a.classId === activeClass.id);
     return [...customForClass, ...activeClass.assignments];
   }, [activeClass, extraAssignments]);
 
+  const featuredAssignment = mergedAssignments[0];
+
+  const completedStudentsCount = activeClass.students.filter(
+    (s) => s.completedLessonSlugs.length > 0
+  ).length;
+  const pendingConsentCount = activeClass.students.filter((s) => !s.parentConsented).length;
+  const completionPercent =
+    activeClass.students.length > 0
+      ? Math.round((completedStudentsCount / activeClass.students.length) * 1000) / 10
+      : 0;
+
   const handleCreateAssignment = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!activeClass || !chosenLessonSlug) return;
+    if (!chosenLessonSlug) return;
     const targetLesson = publishedLessons.find((l) => l.slug === chosenLessonSlug);
     assignLessonToClass({
       classId: activeClass.id,
       lessonSlug: chosenLessonSlug,
       title: assignmentTitle.trim() || `Bài tập: ${targetLesson?.title ?? chosenLessonSlug}`,
-      dueLabel: dueLabel.trim() || "Trong tuần này",
+      dueLabel: dueLabel.trim() || "Hạn: Chúa Nhật tuần này",
       catechistNote: catechistNote.trim(),
-      completedCount: 0,
+      completedCount: completedStudentsCount,
       totalStudents: activeClass.students.length,
     });
     setAssignmentTitle("");
@@ -83,7 +91,6 @@ export default function ParishClassesPage() {
   };
 
   const handleExportCsv = () => {
-    if (!activeClass) return;
     const header = [
       "MaDoanSinh",
       "TenThanh",
@@ -101,338 +108,322 @@ export default function ParishClassesPage() {
         s.completedLessonSlugs.length,
         `${s.averageScore}%`,
         s.xpTotal,
-        s.parentConsented ? "DaDongY" : "ChoXacNhan",
+        s.parentConsented ? "DaDongY" : "ChoPhieuPH",
       ].join(",")
     );
-    const csvContent = `\uFEFF${[header, ...rows].join("\n")}`;
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob([`\uFEFF${[header, ...rows].join("\n")}`], {
+      type: "text/csv;charset=utf-8;",
+    });
     const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `bang-tien-do-${activeClass.code}.csv`;
-    link.click();
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `so-doan-sinh-${activeClass.code}.csv`;
+    a.click();
     URL.revokeObjectURL(url);
   };
 
-  return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
-      {/* Header chọn Giáo xứ (Multi-tenant switcher) */}
-      <section className="rounded-3xl border border-sky-200 bg-gradient-to-r from-sky-50 via-white to-amber-50 p-6 shadow-xs">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <span className="text-xs font-extrabold uppercase tracking-wider text-sky-900">
-              Module B · Quản Lý Lớp Giáo Xứ &amp; Xứ Đoàn TNTT
-            </span>
-            <h1 className="mt-1 text-2xl font-extrabold text-stone-900 sm:text-3xl">
-              Không Gian Giáo Lý Viên &amp; Lớp Học
-            </h1>
-            <p className="mt-1 max-w-2xl text-sm text-stone-600">
-              Dữ liệu từng Giáo xứ được cô lập bằng Postgres Row-Level Security (RLS). Giáo lý viên
-              có thể lấy trực tiếp bài trong Lộ trình Tự học để giao cho lớp hoặc mở máy chiếu.
-            </p>
-          </div>
+  const activeParish = SEED_PARISHES.find((p) => p.id === selectedParishId) ?? SEED_PARISHES[0]!;
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor="parish-switcher" className="text-xs font-bold text-stone-700">
-              Đang xem Giáo xứ / Xứ đoàn:
-            </label>
+  return (
+    <div className="p-5 sm:p-7 space-y-5">
+      {/* 1. HEADER ĐA GIÁO XỨ + NÚT GIAO BÀI & XUẤT CSV (Đúng mẫu Màn 5 Stitch!) */}
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl sm:text-[26px] font-extrabold tracking-tight text-ink-primary">
+            Lớp Giáo xứ &amp; Sổ Đoàn sinh
+          </h1>
+
+          <div className="relative inline-flex items-center">
+            <Church
+              className="pointer-events-none absolute left-3.5 h-4 w-4 text-brand-purple"
+              aria-hidden="true"
+            />
             <select
-              id="parish-switcher"
-              name="parishId"
+              aria-label="Chọn Giáo xứ / Xứ đoàn"
               value={selectedParishId}
               onChange={(e) => {
                 const nextOrgId = e.target.value;
                 setSelectedParishId(nextOrgId);
                 const firstCls = SEED_PARISH_CLASSES.find((c) => c.orgId === nextOrgId);
-                if (firstCls) setSelectedClassId(firstCls.id);
+                if (firstCls) {
+                  setSelectedClassId(firstCls.id);
+                  setCardStudent(firstCls.students[0] ?? null);
+                }
               }}
-              className="min-h-12 rounded-2xl border border-sky-300 bg-white px-4 py-2 text-sm font-bold text-stone-900"
+              className="h-11 rounded-full bg-lavender-mist pr-8 pl-9 text-xs font-bold text-brand-purple focus:outline-none focus:ring-2 focus:ring-brand-purple"
             >
               {SEED_PARISHES.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.parishName} – {p.chapterName} ({p.province})
+                  {p.parishName} · {p.chapterName}
                 </option>
               ))}
             </select>
           </div>
         </div>
 
-        {/* Các lớp trong giáo xứ đã chọn */}
-        <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-sky-200/60 pt-4">
-          <span className="inline-flex items-center gap-1 text-xs font-bold text-stone-600">
-            <Church className="h-3.5 w-3.5 text-sky-700" aria-hidden="true" />
-            <span>Chọn lớp Giáo lý:</span>
-          </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setAssignModalOpen(true)}
+            className="inline-flex h-11 items-center gap-1.5 rounded-full bg-brand-purple px-5 text-xs font-bold text-white shadow-ambient transition hover:bg-brand-purple-dark"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>Giao bài từ Lộ trình</span>
+          </button>
 
-          {classesInParish.length === 0 ? (
-            <span className="text-xs text-stone-500">
-              Giáo xứ này đang khởi tạo danh sách lớp năm học mới.
-            </span>
-          ) : (
-            classesInParish.map((cls) => {
-              const active = activeClass?.id === cls.id;
-              return (
-                <button
-                  key={cls.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setSelectedClassId(cls.id)}
-                  className={`min-h-10 rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
-                    active
-                      ? "bg-sky-800 text-white shadow-xs"
-                      : "border border-stone-300 bg-white text-stone-700 hover:border-sky-400"
-                  }`}
-                >
-                  {cls.name} ({cls.code})
-                </button>
-              );
-            })
-          )}
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex h-11 items-center gap-1.5 rounded-full bg-surface-low px-4 text-xs font-bold text-ink-primary ring-1 ring-outline-ghost transition hover:bg-lavender-mist"
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            <span>Xuất CSV</span>
+          </button>
         </div>
-      </section>
+      </header>
 
-      {activeClass ? (
-        <div className="mt-8 space-y-8">
-          {/* Thông tin Lớp & Hành động GLV */}
-          <section className="rounded-3xl border border-stone-200 bg-white p-6 shadow-xs">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <DivisionBadge division={activeClass.division} />
-                  <span className="rounded-full bg-stone-100 px-3 py-1 text-xs font-bold text-stone-700">
-                    Mã lớp: {activeClass.code} · Niên khóa {activeClass.academicYear}
-                  </span>
-                </div>
-                <h2 className="mt-2 text-xl font-extrabold text-stone-900">{activeClass.name}</h2>
-                <p className="mt-1 text-sm text-stone-600">
-                  Phụ trách: <strong>{activeClass.catechistName}</strong>
-                </p>
-                <p className="mt-0.5 text-xs text-stone-500">🕒 {activeClass.scheduleNote}</p>
+      {/* TAB CHỌN LỚP TRONG GIÁO XỨ */}
+      <div
+        role="tablist"
+        aria-label="Chọn lớp Giáo lý"
+        className="tntt-tablist inline-flex max-w-full items-center gap-1 rounded-full bg-lavender-mist p-1"
+      >
+        {(classesInParish.length > 0 ? classesInParish : SEED_PARISH_CLASSES).map((cls) => {
+          const active = cls.id === activeClass.id;
+          return (
+            <button
+              key={cls.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => {
+                setSelectedClassId(cls.id);
+                setCardStudent(cls.students[0] ?? null);
+              }}
+              className={`tntt-tab inline-flex h-10 items-center rounded-full px-4 text-xs transition ${
+                active
+                  ? "bg-brand-purple text-white font-bold shadow-2xs"
+                  : "text-ink-secondary font-semibold hover:text-ink-primary"
+              }`}
+            >
+              {cls.name.split("–")[0]?.trim()} · {cls.code}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 2. HÀNG THỐNG KÊ TRÊN: BÀI TẬP TUẦN (7 COLS) + TỈ LỆ HOÀN THÀNH LỚP (5 COLS) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        {featuredAssignment ? (
+          <article className="lg:col-span-7 rounded-[22px] bg-eucharist-cream/80 p-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1 max-w-md">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-extrabold text-eucharist-amber-text">Bài tập tuần</span>
+                <span className="text-ink-secondary">
+                  {featuredAssignment.dueLabel} · Đã nộp {featuredAssignment.completedCount}/
+                  {featuredAssignment.totalStudents} em
+                </span>
               </div>
-
-              <div className="flex flex-wrap gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setAssignModalOpen(true)}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-amber-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-amber-700"
-                >
-                  <PlusCircle className="h-4 w-4" aria-hidden="true" />
-                  <span>Giao bài tập từ Kho chung</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleExportCsv}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-bold text-stone-800 transition hover:bg-stone-50"
-                >
-                  <Download className="h-4 w-4" aria-hidden="true" />
-                  <span>Xuất bảng điểm CSV</span>
-                </button>
-              </div>
+              <h2 className="text-base sm:text-lg font-extrabold text-ink-primary">
+                {featuredAssignment.title}
+              </h2>
             </div>
 
-            {/* Danh sách Bài giảng & Bài tập đã giao */}
-            <div className="mt-6 border-t border-stone-100 pt-6">
-              <h3 className="text-base font-extrabold text-stone-900">
-                Bài Giảng &amp; Bài Tập Đang Giao ({mergedAssignments.length})
-              </h3>
-              <div className="mt-3 grid gap-4 md:grid-cols-2">
-                {mergedAssignments.map((asg) => (
-                  <div
-                    key={asg.id}
-                    className="flex flex-col justify-between rounded-2xl border border-stone-200 bg-stone-50/70 p-4"
-                  >
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href={`/lop/trinh-chieu/${featuredAssignment.lessonSlug}`}
+                className="inline-flex h-11 items-center gap-1.5 rounded-full bg-brand-purple px-4 text-xs font-bold text-white shadow-ambient transition hover:bg-brand-purple-dark"
+              >
+                <MonitorPlay className="h-4 w-4" aria-hidden="true" />
+                <span>Mở Máy chiếu tại lớp</span>
+              </Link>
+
+              <Link
+                href={`/hoc/bai/${featuredAssignment.lessonSlug}`}
+                className="inline-flex h-11 items-center rounded-full bg-white px-4 text-xs font-bold text-ink-primary shadow-2xs transition hover:bg-surface-low"
+              >
+                Xem bài học
+              </Link>
+            </div>
+          </article>
+        ) : null}
+
+        <article className="lg:col-span-5 rounded-[22px] bg-mint-surface p-5 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-mint-accent">
+              TỈ LỆ HOÀN THÀNH LỚP
+            </p>
+            <p className="mt-1 text-xl sm:text-2xl font-extrabold text-ink-primary tabular-nums">
+              {completedStudentsCount} / {activeClass.students.length} đoàn sinh ({completionPercent}
+              %)
+            </p>
+            <p className="mt-0.5 text-xs font-semibold text-mint-accent">
+              {activeClass.students.length - completedStudentsCount} em chưa nộp bài ·{" "}
+              {pendingConsentCount} em chờ phiếu phụ huynh
+            </p>
+          </div>
+
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-mint-accent shadow-2xs">
+            <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
+          </span>
+        </article>
+      </div>
+
+      {/* 3. KHUNG CHÍNH: 8 CỘT SỔ THEO DÕI ĐOÀN SINH + 4 CỘT THẺ PIN IN PHÁT ĐẦU NĂM */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* CỘT TRÁI (8 cols): Sổ Đoàn Sinh kèm Avatar Notion Khăn Ngành */}
+        <section className="lg:col-span-8 rounded-[24px] bg-surface-low p-5 space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base sm:text-lg font-extrabold text-ink-primary">
+              Sổ Theo Dõi Đoàn Sinh · {activeClass.students.length} em
+            </h2>
+            <span className="text-xs text-ink-secondary">
+              Phụ trách: {activeClass.catechistName}
+            </span>
+          </div>
+
+          <div className="space-y-2.5">
+            {activeClass.students.map((stu) => {
+              const isSelectedCard = previewStudent?.id === stu.id;
+              return (
+                <div
+                  key={stu.id}
+                  className={`flex flex-wrap items-center justify-between gap-3 rounded-[18px] bg-white p-3.5 sm:px-4 transition ${
+                    isSelectedCard
+                      ? "ring-2 ring-brand-purple shadow-ambient"
+                      : "ring-1 ring-outline-ghost/70 hover:ring-brand-purple/50"
+                  }`}
+                >
+                  <div className="flex items-center gap-3.5">
+                    <TnttAvatar
+                      seed={stu.studentCode}
+                      division={activeClass.division}
+                      size={46}
+                    />
                     <div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="inline-flex items-center gap-1 font-bold text-amber-900">
-                          <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>{asg.dueLabel}</span>
-                        </span>
-                        <span className="rounded-full bg-white px-2.5 py-0.5 font-bold text-stone-700">
-                          Đã nộp: {asg.completedCount}/{asg.totalStudents} đoàn sinh
+                      <div className="flex flex-wrap items-baseline gap-2">
+                        <h3 className="text-sm font-extrabold text-ink-primary">
+                          {stu.saintName} {stu.fullName}
+                        </h3>
+                        <span className="font-mono text-xs text-ink-secondary">
+                          {stu.studentCode}
                         </span>
                       </div>
 
-                      <h4 className="mt-2 text-base font-extrabold text-stone-900">{asg.title}</h4>
-                      <p className="mt-1 text-xs leading-relaxed text-stone-600">
-                        Lời dặn GLV: {asg.catechistNote}
-                      </p>
-                    </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                        <span className="font-bold text-brand-purple tabular-nums">
+                          {stu.completedLessonSlugs.length}/4 bài ·{" "}
+                          {stu.averageScore > 0 ? `${stu.averageScore}%` : "Chưa làm"}
+                        </span>
 
-                    <div className="mt-4 flex flex-wrap items-center gap-2">
-                      <Link
-                        href={`/lop/trinh-chieu/${asg.lessonSlug}`}
-                        className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-sky-700 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-sky-800"
-                      >
-                        <MonitorPlay className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Mở Trình chiếu tại lớp</span>
-                      </Link>
-
-                      <Link
-                        href={`/hoc/bai/${asg.lessonSlug}`}
-                        className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-bold text-stone-800 transition hover:border-amber-400"
-                      >
-                        <Play className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
-                        <span>Xem như Đoàn sinh</span>
-                      </Link>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          {/* Bảng Tiến Độ Đoàn Sinh (Tuân thủ Modern Web Guidance: responsive-table + @container) */}
-          <section className="rounded-3xl border border-stone-200 bg-white p-6 shadow-xs">
-            <div
-              tabIndex={0}
-              role="region"
-              aria-labelledby={tableCaptionId}
-              className="responsive-table-region"
-            >
-              <table className="responsive-table text-left text-sm">
-                <caption
-                  id={tableCaptionId}
-                  className="mb-4 text-left text-lg font-extrabold text-stone-900"
-                >
-                  Sổ Theo Dõi Đoàn Sinh &amp; Thẻ Đăng Nhập PIN ({activeClass.students.length} em)
-                </caption>
-                <thead>
-                  <tr className="border-b border-stone-200 bg-stone-100 text-xs font-extrabold uppercase tracking-wide text-stone-700">
-                    <th scope="col" className="px-4 py-3">
-                      Tên Thánh &amp; Họ Tên
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Mã Đoàn Sinh
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Bài đã học
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Điểm Quiz TB
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Tích lũy
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Đồng ý Phụ huynh
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Thẻ đăng nhập
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-100">
-                  {activeClass.students.map((stu) => (
-                    <tr key={stu.id} className="hover:bg-amber-50/30">
-                      <th scope="row" className="px-4 py-3.5 font-bold text-stone-900">
-                        <span className="text-amber-800">{stu.saintName}</span> {stu.fullName}
-                      </th>
-                      <td data-label="Mã Đoàn Sinh" className="px-4 py-3.5 font-mono font-semibold">
-                        {stu.studentCode}
-                      </td>
-                      <td data-label="Bài đã học" className="px-4 py-3.5">
-                        {stu.completedLessonSlugs.length} bài
-                      </td>
-                      <td data-label="Điểm Quiz TB" className="px-4 py-3.5 font-bold">
-                        {stu.averageScore > 0 ? `${stu.averageScore}%` : "Chưa làm"}
-                      </td>
-                      <td data-label="Tích lũy" className="px-4 py-3.5 text-stone-700">
-                        {stu.xpTotal} XP · {stu.streakDays} ngày
-                      </td>
-                      <td data-label="Đồng ý Phụ huynh" className="px-4 py-3.5">
                         {stu.parentConsented ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
-                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Đã xác nhận</span>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-mint-surface px-2.5 py-0.5 text-[11px] font-bold text-mint-accent">
+                            <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                            <span>Phụ huynh đồng ý</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-950">
-                            <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span className="inline-flex items-center gap-1 rounded-full bg-eucharist-cream px-2.5 py-0.5 text-[11px] font-bold text-eucharist-amber-text">
+                            <Clock className="h-3 w-3" aria-hidden="true" />
                             <span>Chờ phiếu PH</span>
                           </span>
                         )}
-                      </td>
-                      <td data-label="Thẻ đăng nhập" className="px-4 py-3.5">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedStudentCard(stu)}
-                          className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-bold text-stone-800 hover:border-amber-400 hover:bg-amber-50"
-                        >
-                          <IdCard className="h-4 w-4 text-amber-700" aria-hidden="true" />
-                          <span>Thẻ PIN</span>
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        </div>
-      ) : null}
+                      </div>
+                    </div>
+                  </div>
 
-      {/* Modal In Thẻ Đoàn Sinh (Native <dialog>) */}
-      <ModalDialog
-        open={Boolean(selectedStudentCard)}
-        onClose={() => setSelectedStudentCard(null)}
-        title="Thẻ Học Giáo Lý Đoàn Sinh (In phát đầu năm)"
-      >
-        {selectedStudentCard && activeClass ? (
-          <div className="space-y-4">
-            <div className="rounded-2xl border-2 border-dashed border-amber-400 bg-amber-50/60 p-5">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-amber-900">
-                Thiếu Nhi Thánh Thể · {activeClass.name}
-              </p>
-              <h2 className="mt-1 text-xl font-extrabold text-stone-900">
-                {selectedStudentCard.saintName} {selectedStudentCard.fullName}
-              </h2>
-              <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-white p-3.5">
+                  <button
+                    type="button"
+                    onClick={() => setCardStudent(stu)}
+                    className={`inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition ${
+                      isSelectedCard
+                        ? "bg-brand-purple text-white"
+                        : "bg-lavender-mist text-brand-purple hover:bg-brand-purple-soft"
+                    }`}
+                  >
+                    <IdCard className="h-4 w-4" aria-hidden="true" />
+                    <span>Thẻ PIN</span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* CỘT PHẢI (4 cols): KHUNG IN THẺ HỌC GIÁO LÝ ĐOÀN SINH VIỀN NÉT ĐỨT VÀNG */}
+        {previewStudent ? (
+          <aside className="lg:col-span-4 rounded-[24px] bg-white p-5 ring-1 ring-outline-ghost shadow-ambient space-y-4">
+            <div className="rounded-[20px] border-2 border-dashed border-eucharist-gold bg-eucharist-cream/35 p-5 text-center space-y-3.5">
+              <span className="inline-block rounded-full bg-eucharist-cream px-3 py-1 text-[11px] font-extrabold text-eucharist-amber-text">
+                Thẻ Học Giáo Lý Đoàn Sinh
+              </span>
+
+              <div className="mx-auto w-fit rounded-full bg-white p-1.5 shadow-2xs">
+                <TnttAvatar
+                  seed={previewStudent.studentCode}
+                  division={activeClass.division}
+                  size={72}
+                />
+              </div>
+
+              <div>
+                <h3 className="text-base font-extrabold text-ink-primary">
+                  {previewStudent.saintName} {previewStudent.fullName}
+                </h3>
+                <p className="text-xs text-ink-secondary">
+                  {activeClass.name.split("–")[0]?.trim()} · {activeParish.parishName}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 rounded-[16px] bg-white p-3.5 shadow-2xs">
                 <div>
-                  <span className="text-xs text-stone-500">Mã Đoàn Sinh</span>
-                  <p className="font-mono text-lg font-extrabold text-stone-900">
-                    {selectedStudentCard.studentCode}
+                  <span className="text-[11px] text-ink-secondary">Mã Đoàn Sinh</span>
+                  <p className="mt-0.5 font-mono text-base font-extrabold text-brand-purple">
+                    {previewStudent.studentCode}
                   </p>
                 </div>
                 <div>
-                  <span className="text-xs text-stone-500">Mã PIN (4 số)</span>
-                  <p className="font-mono text-lg font-extrabold text-amber-700">
-                    {selectedStudentCard.pinDemo}
+                  <span className="text-[11px] text-ink-secondary">Mã PIN</span>
+                  <p className="mt-0.5 font-mono text-base font-extrabold text-eucharist-amber-text">
+                    {previewStudent.pinDemo}
                   </p>
                 </div>
               </div>
-              <p className="mt-3 text-xs text-stone-600">
-                Hướng dẫn cho Phụ huynh: Mở trang <strong>/dang-nhap</strong>, nhập Mã Đoàn Sinh và
-                4 số PIN trên để bé ôn bài Giáo lý cùng gia đình.
-              </p>
             </div>
-          </div>
-        ) : null}
-      </ModalDialog>
 
-      {/* Modal Giao Bài Tập Từ Kho Chung (Native <dialog>) */}
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-brand-purple px-5 text-xs sm:text-sm font-bold text-white shadow-ambient transition hover:bg-brand-purple-dark"
+            >
+              <Printer className="h-4 w-4" aria-hidden="true" />
+              <span>In thẻ lớp</span>
+            </button>
+          </aside>
+        ) : null}
+      </div>
+
+      {/* DIALOG GIAO BÀI TẬP MỚI TỪ KHO LỘ TRÌNH */}
       <ModalDialog
         open={assignModalOpen}
         onClose={() => setAssignModalOpen(false)}
         title="Giao Bài Học Làm Bài Tập Cho Lớp"
       >
         <form aria-labelledby={assignFormTitleId} onSubmit={handleCreateAssignment} className="space-y-4">
-          <p id={assignFormTitleId} className="text-xs text-stone-600">
-            Chọn bất kỳ bài học nào đã xuất bản trong Lộ trình Tự học hoặc CMS để giao cho{" "}
-            <strong>{activeClass?.name}</strong>.
+          <p id={assignFormTitleId} className="text-xs text-ink-secondary">
+            Chọn bài học đã xuất bản trong Lộ trình Tự học hoặc CMS để giao cho{" "}
+            <strong>{activeClass.name}</strong>:
           </p>
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="assign-lesson-select" className="text-sm font-bold text-stone-800">
-              Chọn bài học Giáo lý <span aria-hidden="true">*</span>
+            <label htmlFor="assign-lesson" className="text-xs font-bold text-ink-primary">
+              Bài học Giáo lý *
             </label>
             <select
-              id="assign-lesson-select"
-              name="lessonSlug"
+              id="assign-lesson"
               required
               value={chosenLessonSlug}
               onChange={(e) => setChosenLessonSlug(e.target.value)}
-              className="min-h-12 rounded-xl border border-stone-400 bg-white px-3 py-2 text-sm text-stone-900"
+              className="h-11 rounded-[14px] bg-surface-low px-3.5 text-sm ring-1 ring-outline-ghost"
             >
               {publishedLessons.map((l) => (
                 <option key={l.slug} value={l.slug}>
@@ -443,45 +434,43 @@ export default function ParishClassesPage() {
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="assign-title-input" className="text-sm font-bold text-stone-800">
+            <label htmlFor="assign-title" className="text-xs font-bold text-ink-primary">
               Tiêu đề giao bài (tùy chọn)
             </label>
             <input
-              id="assign-title-input"
-              name="title"
+              id="assign-title"
               type="text"
               value={assignmentTitle}
               onChange={(e) => setAssignmentTitle(e.target.value)}
-              className="min-h-12 rounded-xl border border-stone-400 px-3.5 py-2 text-stone-900"
+              placeholder="Ví dụ: Ôn bài tuần 5 cùng ba mẹ"
+              className="h-11 rounded-[14px] bg-surface-low px-3.5 text-sm ring-1 ring-outline-ghost"
             />
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="assign-due-input" className="text-sm font-bold text-stone-800">
-              Hạn hoàn thành <span aria-hidden="true">*</span>
+            <label htmlFor="assign-due" className="text-xs font-bold text-ink-primary">
+              Hạn hoàn thành *
             </label>
             <input
-              id="assign-due-input"
-              name="dueLabel"
+              id="assign-due"
               type="text"
               required
               value={dueLabel}
               onChange={(e) => setDueLabel(e.target.value)}
-              className="min-h-12 rounded-xl border border-stone-400 px-3.5 py-2 text-stone-900"
+              className="h-11 rounded-[14px] bg-surface-low px-3.5 text-sm ring-1 ring-outline-ghost"
             />
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="assign-note-input" className="text-sm font-bold text-stone-800">
-              Lời dặn của Giáo lý viên
+            <label htmlFor="assign-note" className="text-xs font-bold text-ink-primary">
+              Lời dặn Giáo lý viên
             </label>
             <textarea
-              id="assign-note-input"
-              name="catechistNote"
-              rows={3}
+              id="assign-note"
+              rows={2}
               value={catechistNote}
               onChange={(e) => setCatechistNote(e.target.value)}
-              className="rounded-xl border border-stone-400 px-3.5 py-2 text-stone-900"
+              className="rounded-[14px] bg-surface-low p-3 text-sm ring-1 ring-outline-ghost"
             />
           </div>
 
@@ -489,13 +478,13 @@ export default function ParishClassesPage() {
             <button
               type="button"
               onClick={() => setAssignModalOpen(false)}
-              className="min-h-11 rounded-xl border border-stone-300 px-4 py-2 text-sm font-bold text-stone-700"
+              className="h-11 rounded-full bg-surface-low px-4 text-xs font-bold text-ink-primary"
             >
               Hủy
             </button>
             <button
               type="submit"
-              className="min-h-11 rounded-xl bg-amber-600 px-5 py-2 text-sm font-extrabold text-white hover:bg-amber-700"
+              className="h-11 rounded-full bg-brand-purple px-5 text-xs font-bold text-white hover:bg-brand-purple-dark"
             >
               Xác nhận giao bài
             </button>

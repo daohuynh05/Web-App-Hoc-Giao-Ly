@@ -13,10 +13,12 @@ import {
   SEED_PARISH_CLASSES,
   calculateEarnedXp,
   computeUpdatedStreak,
+  generateAvatarFromSeed,
   scheduleSpacedRepetition,
   type ClassAssignmentItem,
   type ContentStatus,
   type LessonItem,
+  type TnttAvatarConfig,
   type TnttDivision,
 } from "@tntt/core";
 
@@ -44,9 +46,12 @@ export interface ReviewQueueEntry {
   wrongCount: number;
 }
 
+export type SpiritualFlowerKey = "cau_nguyen" | "ruoc_le" | "hy_sinh" | "tong_do";
+
 interface PersistedStateV1 {
   version: 1;
   profile: ActiveProfile;
+  customAvatar?: TnttAvatarConfig | null;
   xpTotal: number;
   streakDays: number;
   lastStudyDate: string | null;
@@ -56,6 +61,7 @@ interface PersistedStateV1 {
   customLessons: LessonItem[];
   lessonStatusOverrides: Record<string, { status: ContentStatus; reviewedByName?: string }>;
   extraAssignments: ClassAssignmentItem[];
+  spiritualBouquet: Record<SpiritualFlowerKey, boolean>;
 }
 
 const DEFAULT_REVIEW_QUEUE: ReviewQueueEntry[] = [
@@ -82,13 +88,17 @@ const DEFAULT_REVIEW_QUEUE: ReviewQueueEntry[] = [
 const INITIAL_STATE: PersistedStateV1 = {
   version: 1,
   profile: {
-    role: "guest_learner",
-    saintName: "Bạn nhỏ",
-    fullName: "Học viên Tự học",
+    role: "student_pin",
+    saintName: "Têrêsa",
+    fullName: "Nguyễn Ngọc Minh Châu",
+    studentCode: "AN2-001",
+    classCode: "AN2-GXTB",
+    parishName: "Lớp Ấu Nhi 2 · GX Tân Bình",
     preferredDivision: "au_nhi",
   },
-  xpTotal: 25,
-  streakDays: 2,
+  customAvatar: null,
+  xpTotal: 95,
+  streakDays: 6,
   lastStudyDate: null,
   completedLessonSlugs: ["dau-thanh-gia-dau-chi-nguoi-kito-huu"],
   lessonScores: {
@@ -98,11 +108,19 @@ const INITIAL_STATE: PersistedStateV1 = {
   customLessons: [],
   lessonStatusOverrides: {},
   extraAssignments: [],
+  spiritualBouquet: {
+    cau_nguyen: true,
+    ruoc_le: true,
+    hy_sinh: false,
+    tong_do: false,
+  },
 };
 
 interface LearnerContextValue {
   hydrated: boolean;
   profile: ActiveProfile;
+  avatarConfig: TnttAvatarConfig;
+  setCustomAvatar: (config: TnttAvatarConfig | null) => void;
   xpTotal: number;
   streakDays: number;
   completedLessonSlugs: string[];
@@ -111,6 +129,8 @@ interface LearnerContextValue {
   dueReviewItems: ReviewQueueEntry[];
   allLessons: LessonItem[];
   extraAssignments: ClassAssignmentItem[];
+  spiritualBouquet: Record<SpiritualFlowerKey, boolean>;
+  toggleSpiritualFlower: (key: SpiritualFlowerKey) => void;
   loginWithStudentPin: (studentCode: string, pin: string) => { ok: boolean; error?: string };
   switchDemoProfile: (role: ActiveRole) => void;
   completeLesson: (params: {
@@ -156,6 +176,7 @@ export function LearnerProvider({ children }: { children: React.ReactNode }) {
             customLessons: parsed.customLessons ?? prev.customLessons,
             lessonStatusOverrides: parsed.lessonStatusOverrides ?? prev.lessonStatusOverrides,
             extraAssignments: parsed.extraAssignments ?? prev.extraAssignments,
+            spiritualBouquet: parsed.spiritualBouquet ?? prev.spiritualBouquet,
           }));
         }
       }
@@ -220,6 +241,7 @@ export function LearnerProvider({ children }: { children: React.ReactNode }) {
             parishName: cls.name,
             preferredDivision: cls.division,
           },
+          customAvatar: null,
           xpTotal: Math.max(prev.xpTotal, found.xpTotal),
           streakDays: Math.max(prev.streakDays, found.streakDays),
           completedLessonSlugs: Array.from(
@@ -248,6 +270,7 @@ export function LearnerProvider({ children }: { children: React.ReactNode }) {
           parishName: "Giáo xứ Tân Bình · Xứ đoàn Kitô Vua",
           preferredDivision: "au_nhi",
         },
+        customAvatar: null,
       }));
       return;
     }
@@ -263,6 +286,7 @@ export function LearnerProvider({ children }: { children: React.ReactNode }) {
         fullName: "Học viên Tự học",
         preferredDivision: "au_nhi",
       },
+      customAvatar: null,
     }));
   }, [loginWithStudentPin]);
 
@@ -386,10 +410,44 @@ export function LearnerProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const avatarConfig = useMemo<TnttAvatarConfig>(() => {
+    if (state.customAvatar) return state.customAvatar;
+    return generateAvatarFromSeed(
+      state.profile.studentCode ?? `${state.profile.saintName}-${state.profile.fullName}`,
+      {
+        division: state.profile.preferredDivision,
+        isCatechist: state.profile.role === "catechist_admin",
+      }
+    );
+  }, [state.customAvatar, state.profile]);
+
+  const setCustomAvatar = useCallback((config: TnttAvatarConfig | null) => {
+    setState((prev) => ({
+      ...prev,
+      customAvatar: config,
+    }));
+  }, []);
+
+  const toggleSpiritualFlower = useCallback((key: SpiritualFlowerKey) => {
+    setState((prev) => {
+      const nextVal = !prev.spiritualBouquet[key];
+      return {
+        ...prev,
+        xpTotal: nextVal ? prev.xpTotal + 5 : Math.max(0, prev.xpTotal - 5),
+        spiritualBouquet: {
+          ...prev.spiritualBouquet,
+          [key]: nextVal,
+        },
+      };
+    });
+  }, []);
+
   const value = useMemo<LearnerContextValue>(
     () => ({
       hydrated,
       profile: state.profile,
+      avatarConfig,
+      setCustomAvatar,
       xpTotal: state.xpTotal,
       streakDays: state.streakDays,
       completedLessonSlugs: state.completedLessonSlugs,
@@ -398,6 +456,8 @@ export function LearnerProvider({ children }: { children: React.ReactNode }) {
       dueReviewItems,
       allLessons,
       extraAssignments: state.extraAssignments,
+      spiritualBouquet: state.spiritualBouquet,
+      toggleSpiritualFlower,
       loginWithStudentPin,
       switchDemoProfile,
       completeLesson,
@@ -409,6 +469,8 @@ export function LearnerProvider({ children }: { children: React.ReactNode }) {
     [
       hydrated,
       state.profile,
+      avatarConfig,
+      setCustomAvatar,
       state.xpTotal,
       state.streakDays,
       state.completedLessonSlugs,
@@ -417,6 +479,8 @@ export function LearnerProvider({ children }: { children: React.ReactNode }) {
       dueReviewItems,
       allLessons,
       state.extraAssignments,
+      state.spiritualBouquet,
+      toggleSpiritualFlower,
       loginWithStudentPin,
       switchDemoProfile,
       completeLesson,

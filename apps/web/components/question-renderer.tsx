@@ -7,7 +7,6 @@ import { ReadAloudButton } from "@/components/tts-button";
 
 function deterministicShuffle<T extends { id: string }>(items: T[], seed: string): T[] {
   const copy = [...items];
-  // Sắp xếp ổn định khác thứ tự gốc để tránh hydration mismatch
   copy.sort((a, b) => {
     const ka = `${seed}-${a.id}`;
     const kb = `${seed}-${b.id}`;
@@ -17,11 +16,7 @@ function deterministicShuffle<T extends { id: string }>(items: T[], seed: string
     for (let i = 0; i < kb.length; i++) hb = (hb * 31 + kb.charCodeAt(i)) | 0;
     return ha - hb;
   });
-  // Đảm bảo không vô tình trùng hoàn toàn thứ tự ban đầu nếu >= 2 phần tử
-  if (
-    copy.length > 1 &&
-    copy.every((item, idx) => item.id === items[idx]?.id)
-  ) {
+  if (copy.length > 1 && copy.every((item, idx) => item.id === items[idx]?.id)) {
     copy.reverse();
   }
   return copy;
@@ -138,9 +133,11 @@ export function QuestionRenderer({
   }, [question.sentenceWithBlank]);
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="text-lg font-bold leading-snug text-stone-900">{question.prompt}</p>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <p className="text-base sm:text-lg font-extrabold leading-snug text-ink-primary">
+          {question.prompt}
+        </p>
         <ReadAloudButton text={question.prompt} label="Nghe câu hỏi" />
       </div>
 
@@ -151,22 +148,23 @@ export function QuestionRenderer({
           {question.options.map((opt, idx) => {
             const checked = selectedOptionId === opt.id;
             const isRightAnswer = opt.id === question.correctOptionId;
-            let cardStyle = "border-stone-300 bg-white hover:border-amber-400";
+            let cardStyle =
+              "bg-white ring-1 ring-outline-ghost hover:ring-brand-purple text-ink-primary";
             if (submitted) {
               if (isRightAnswer) {
-                cardStyle = "border-emerald-500 bg-emerald-50 text-emerald-950";
+                cardStyle = "bg-mint-surface ring-2 ring-mint-accent text-ink-primary";
               } else if (checked && !isRightAnswer) {
-                cardStyle = "border-amber-500 bg-amber-50 text-amber-950";
+                cardStyle = "bg-eucharist-cream ring-2 ring-eucharist-gold text-ink-primary";
               }
             } else if (checked) {
-              cardStyle = "border-amber-600 bg-amber-50 ring-2 ring-amber-500/30";
+              cardStyle = "bg-brand-purple text-white ring-2 ring-brand-purple";
             }
 
             return (
               <label
                 key={opt.id}
                 htmlFor={`${stepId}-${opt.id}`}
-                className={`flex min-h-14 cursor-pointer items-center gap-3.5 rounded-2xl border-2 px-4 py-3 transition ${cardStyle}`}
+                className={`flex min-h-13 cursor-pointer items-center gap-3 rounded-[18px] px-4 py-3 transition ${cardStyle}`}
               >
                 <input
                   id={`${stepId}-${opt.id}`}
@@ -179,12 +177,18 @@ export function QuestionRenderer({
                     setSelectedOptionId(opt.id);
                     if (hintError) setHintError(null);
                   }}
-                  className="h-5 w-5 shrink-0 accent-amber-600"
+                  className="sr-only"
                 />
-                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-stone-100 text-xs font-extrabold text-stone-700">
+                <span
+                  className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${
+                    checked && !submitted
+                      ? "bg-white text-brand-purple"
+                      : "bg-lavender-mist text-brand-purple"
+                  }`}
+                >
                   {String.fromCharCode(65 + idx)}
                 </span>
-                <span className="text-base font-medium leading-snug">{opt.text}</span>
+                <span className="text-sm font-semibold leading-snug">{opt.text}</span>
               </label>
             );
           })}
@@ -193,22 +197,23 @@ export function QuestionRenderer({
 
       {/* 2. TRUE / FALSE */}
       {stepType === "true_false" ? (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-3">
           {[
             { val: true, label: "Đúng" },
             { val: false, label: "Sai" },
           ].map((choice) => {
             const active = selectedBool === choice.val;
             const isRight = submitted && question.correctBoolean === choice.val;
-            let style = "border-stone-300 bg-white text-stone-800 hover:border-amber-400";
+            let style =
+              "bg-white ring-1 ring-outline-ghost text-ink-primary hover:ring-brand-purple";
             if (submitted) {
               if (isRight) {
-                style = "border-emerald-500 bg-emerald-50 text-emerald-950";
+                style = "bg-mint-surface ring-2 ring-mint-accent text-mint-accent";
               } else if (active) {
-                style = "border-amber-500 bg-amber-50 text-amber-950";
+                style = "bg-eucharist-cream ring-2 ring-eucharist-gold text-eucharist-amber-text";
               }
             } else if (active) {
-              style = "border-amber-600 bg-amber-50 text-amber-950 ring-2 ring-amber-500/30";
+              style = "bg-brand-purple text-white ring-2 ring-brand-purple";
             }
 
             return (
@@ -221,7 +226,7 @@ export function QuestionRenderer({
                   setSelectedBool(choice.val);
                   if (hintError) setHintError(null);
                 }}
-                className={`flex min-h-16 items-center justify-center rounded-2xl border-2 px-6 py-4 text-lg font-extrabold transition ${style}`}
+                className={`flex min-h-13 items-center justify-center rounded-full px-5 py-3 text-base font-extrabold transition ${style}`}
               >
                 {choice.label}
               </button>
@@ -230,23 +235,27 @@ export function QuestionRenderer({
         </div>
       ) : null}
 
-      {/* 3. FILL IN THE BLANK */}
+      {/* 3. FILL IN THE BLANK (Đúng mẫu Màn 2 Stitch!) */}
       {stepType === "fill_blank" && sentenceParts ? (
-        <div className="space-y-4">
-          <div className="rounded-2xl border-2 border-amber-200 bg-amber-50/60 p-5 text-lg font-semibold leading-relaxed text-stone-900">
+        <div className="space-y-3.5">
+          <div className="rounded-[18px] bg-surface-low p-4 text-sm sm:text-[15px] font-bold leading-relaxed text-ink-primary ring-1 ring-outline-ghost">
             <span>{sentenceParts.before}</span>
             <button
               type="button"
               disabled={submitted || !filledWord}
               onClick={() => setFilledWord("")}
-              className="mx-1.5 inline-flex min-h-10 min-w-28 items-center justify-center rounded-xl border-2 border-dashed border-amber-500 bg-white px-3 py-1 font-extrabold text-amber-900"
+              className={`mx-1.5 inline-flex min-h-8 min-w-24 items-center justify-center rounded-full px-3.5 py-1 text-xs font-extrabold transition ${
+                filledWord
+                  ? "bg-brand-purple text-white"
+                  : "border-2 border-dashed border-brand-purple/50 bg-white text-brand-purple"
+              }`}
             >
               {filledWord || "___"}
             </button>
             <span>{sentenceParts.after}</span>
           </div>
 
-          <div className="flex flex-wrap gap-2.5">
+          <div className="grid grid-cols-2 gap-2.5">
             {(question.wordBank ?? []).map((word) => {
               const chosen = filledWord === word;
               return (
@@ -259,10 +268,10 @@ export function QuestionRenderer({
                     setFilledWord(word);
                     if (hintError) setHintError(null);
                   }}
-                  className={`min-h-12 rounded-xl border-2 px-4 py-2 text-base font-bold transition ${
+                  className={`min-h-12 rounded-full px-4 py-2.5 text-sm font-bold transition ${
                     chosen
-                      ? "border-amber-600 bg-amber-600 text-white"
-                      : "border-stone-300 bg-white text-stone-800 hover:border-amber-400"
+                      ? "bg-brand-purple text-white shadow-ambient"
+                      : "bg-white text-ink-primary ring-1 ring-outline-ghost hover:ring-brand-purple"
                   }`}
                 >
                   {word}
@@ -275,39 +284,39 @@ export function QuestionRenderer({
 
       {/* 4. ORDER EVENTS */}
       {stepType === "order_events" && question.orderedItems ? (
-        <div className="space-y-4">
-          <div className="rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50/40 p-4">
+        <div className="space-y-3.5">
+          <div className="rounded-[18px] border-2 border-dashed border-brand-purple/30 bg-surface-low p-3.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wide text-amber-900">
-                Thứ tự em đã chọn ({pickedOrderIds.length}/{question.orderedItems.length})
+              <span className="text-[11px] font-bold uppercase tracking-wide text-brand-purple">
+                Thứ tự đã chọn ({pickedOrderIds.length}/{question.orderedItems.length})
               </span>
               {!submitted && pickedOrderIds.length > 0 ? (
                 <button
                   type="button"
                   onClick={() => setPickedOrderIds([])}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-brand-purple hover:underline"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Chọn lại từ đầu</span>
+                  <span>Chọn lại</span>
                 </button>
               ) : null}
             </div>
 
             {pickedOrderIds.length === 0 ? (
-              <p className="mt-2 text-sm text-stone-500">
+              <p className="mt-1.5 text-xs text-ink-secondary">
                 Chạm lần lượt vào các thẻ bên dưới theo đúng thứ tự 1 → 2 → 3...
               </p>
             ) : (
-              <ol className="mt-3 space-y-2">
+              <ol className="mt-2.5 space-y-1.5">
                 {pickedOrderIds.map((id, idx) => {
                   const item = question.orderedItems?.find((x) => x.id === id);
                   return (
                     <li
                       key={id}
-                      className="flex items-center justify-between rounded-xl border border-amber-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-stone-900"
+                      className="flex items-center justify-between rounded-xl bg-white px-3 py-2 text-xs font-bold text-ink-primary shadow-2xs"
                     >
                       <span>
-                        <strong className="mr-2 text-amber-700">{idx + 1}.</strong>
+                        <strong className="mr-1.5 text-brand-purple">{idx + 1}.</strong>
                         {item?.text}
                       </span>
                       {!submitted ? (
@@ -316,7 +325,7 @@ export function QuestionRenderer({
                           onClick={() =>
                             setPickedOrderIds((prev) => prev.filter((x) => x !== id))
                           }
-                          className="rounded-lg px-2 py-1 text-xs font-bold text-stone-500 hover:bg-stone-100"
+                          className="rounded-full px-2 py-0.5 text-[11px] text-ink-secondary hover:bg-lavender-mist"
                         >
                           Bỏ
                         </button>
@@ -328,7 +337,7 @@ export function QuestionRenderer({
             )}
           </div>
 
-          <div className="grid gap-2.5 sm:grid-cols-2">
+          <div className="grid gap-2 sm:grid-cols-2">
             {shuffledOrderPool.map((item) => {
               const alreadyPicked = pickedOrderIds.includes(item.id);
               return (
@@ -340,10 +349,10 @@ export function QuestionRenderer({
                     setPickedOrderIds((prev) => [...prev, item.id]);
                     if (hintError) setHintError(null);
                   }}
-                  className={`min-h-12 rounded-xl border-2 px-4 py-2.5 text-left text-sm font-bold transition ${
+                  className={`min-h-11 rounded-2xl px-3.5 py-2 text-left text-xs font-bold transition ${
                     alreadyPicked
-                      ? "border-stone-200 bg-stone-100 text-stone-400"
-                      : "border-stone-300 bg-white text-stone-800 hover:border-amber-400"
+                      ? "bg-surface-low text-ink-secondary/40"
+                      : "bg-white text-ink-primary ring-1 ring-outline-ghost hover:ring-brand-purple"
                   }`}
                 >
                   {item.text}
@@ -354,73 +363,75 @@ export function QuestionRenderer({
         </div>
       ) : null}
 
-      {/* Thông báo nhắc chọn */}
+      {/* Nhắc lỗi chưa chọn */}
       <div aria-live="polite">
         {hintError ? (
-          <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-950">
+          <p className="rounded-2xl bg-eucharist-cream px-3.5 py-2.5 text-xs font-bold text-eucharist-amber-text">
             {hintError}
           </p>
         ) : null}
       </div>
 
-      {/* Nút Kiểm tra */}
       {!submitted ? (
         <button
           type="button"
           onClick={handleCheck}
-          className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-amber-600 px-6 py-3 text-base font-extrabold text-white shadow-sm transition hover:bg-amber-700"
+          className="inline-flex h-12 w-full items-center justify-center rounded-full bg-brand-purple px-6 text-sm font-bold text-white shadow-ambient transition hover:bg-brand-purple-dark"
         >
           Kiểm tra câu trả lời
         </button>
       ) : null}
 
-      {/* Hộp Giải thích Giáo lý */}
+      {/* Hộp Giải thích Giáo lý (Xanh Mint chuẩn Màn 2 Stitch!) */}
       {submitted ? (
         <div
           role="status"
           aria-live="polite"
-          className={`rounded-2xl border-2 p-5 ${
+          className={`rounded-[18px] p-4 ${
             isCorrect
-              ? "border-emerald-300 bg-emerald-50 text-emerald-950"
-              : "border-amber-300 bg-amber-50 text-amber-950"
+              ? "bg-mint-surface text-ink-primary ring-1 ring-mint-accent/30"
+              : "bg-eucharist-cream text-ink-primary ring-1 ring-eucharist-gold"
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 font-extrabold">
+            <div className="flex items-center gap-2 text-sm font-extrabold">
               {isCorrect ? (
                 <>
-                  <CheckCircle2 className="h-5 w-5 text-emerald-700" aria-hidden="true" />
-                  <span>Tuyệt vời! Em trả lời chính xác!</span>
+                  <CheckCircle2 className="h-4 w-4 text-mint-accent" aria-hidden="true" />
+                  <span className="text-mint-accent">Chính xác!</span>
                 </>
               ) : (
                 <>
-                  <HelpCircle className="h-5 w-5 text-amber-700" aria-hidden="true" />
-                  <span>Chưa chính xác rồi — mình cùng xem lời giải thích nhé!</span>
+                  <HelpCircle className="h-4 w-4 text-eucharist-amber-text" aria-hidden="true" />
+                  <span className="text-eucharist-amber-text">
+                    Chưa đúng rồi — mình xem giải thích nhé!
+                  </span>
                 </>
               )}
             </div>
-
             {question.scriptureRef ? (
-              <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-xs font-bold">
+              <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-[11px] font-bold text-brand-purple">
                 {question.scriptureRef}
               </span>
             ) : null}
           </div>
 
-          <p className="mt-2 text-sm leading-relaxed">{question.explanation}</p>
+          <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
+            {question.explanation}
+          </p>
 
           {!isCorrect ? (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-amber-200/80 pt-3 text-xs">
-              <span className="inline-flex items-center gap-1 font-semibold text-amber-900">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-eucharist-gold/30 pt-2.5 text-[11px]">
+              <span className="inline-flex items-center gap-1 font-bold text-eucharist-amber-text">
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Đã thêm vào lịch Ôn tập ngắt quãng (1 → 3 → 7 ngày) để em nhớ lâu hơn.</span>
+                <span>Đã thêm vào lịch Ôn tập 1–3–7 ngày.</span>
               </span>
               <button
                 type="button"
                 onClick={handleRetry}
-                className="rounded-xl border border-amber-400 bg-white px-3 py-1.5 font-bold text-amber-950 hover:bg-amber-100"
+                className="rounded-full bg-white px-3 py-1 font-bold text-brand-purple shadow-2xs hover:bg-lavender-mist"
               >
-                Làm thử lại câu này
+                Thử lại câu này
               </button>
             </div>
           ) : null}

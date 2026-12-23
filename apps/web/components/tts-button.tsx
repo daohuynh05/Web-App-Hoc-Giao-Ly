@@ -3,16 +3,14 @@
 import React, { useEffect, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 
-/**
- * Nút đọc to Tiếng Việt (Web Speech API) hỗ trợ các em Chiên Con (6-8 tuổi)
- * chưa đọc thạo chữ dài có thể nghe câu Lời Chúa, bài đọc và câu hỏi.
- */
 export function ReadAloudButton({
   text,
-  label = "Đọc to",
+  label = "Đọc to Tiếng Việt",
+  variant = "lavender",
 }: {
   text: string;
   label?: string;
+  variant?: "lavender" | "white";
 }) {
   const [speaking, setSpeaking] = useState(false);
   const [supported, setSupported] = useState(false);
@@ -39,28 +37,33 @@ export function ReadAloudButton({
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = "vi-VN";
-    utterance.rate = 0.92;
+    utterance.rate = 0.9;
     utterance.onend = () => setSpeaking(false);
     utterance.onerror = () => setSpeaking(false);
     setSpeaking(true);
     window.speechSynthesis.speak(utterance);
   };
 
+  const styleClass =
+    variant === "white"
+      ? "bg-white text-eucharist-amber-text hover:bg-white/80 shadow-2xs"
+      : "bg-lavender-mist text-brand-purple hover:bg-brand-purple-soft";
+
   return (
     <button
       type="button"
       onClick={toggleSpeak}
       aria-pressed={speaking}
-      className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-950 transition hover:bg-amber-100"
+      className={`inline-flex h-10 items-center gap-2 rounded-full px-3.5 text-xs font-bold transition ${styleClass}`}
     >
       {speaking ? (
         <>
-          <VolumeX className="h-4 w-4 text-amber-700" aria-hidden="true" />
+          <VolumeX className="h-4 w-4" aria-hidden="true" />
           <span>Dừng đọc</span>
         </>
       ) : (
         <>
-          <Volume2 className="h-4 w-4 text-amber-700" aria-hidden="true" />
+          <Volume2 className="h-4 w-4" aria-hidden="true" />
           <span>{label}</span>
         </>
       )}

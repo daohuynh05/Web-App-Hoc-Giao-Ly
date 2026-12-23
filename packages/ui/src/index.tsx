@@ -91,10 +91,10 @@ export function ModalDialog({
         }
         pressedOutsideRef.current = false;
       }}
-      className={`m-auto w-[calc(100%-2rem)] ${maxWidthClass} rounded-2xl border border-stone-200 bg-white p-0 text-stone-900 shadow-2xl`}
+      className={`m-auto w-[calc(100%-2rem)] ${maxWidthClass} rounded-[24px] border border-[#DCD8E8] bg-white p-0 text-[#1C1B22] shadow-2xl`}
     >
-      <div className="flex items-center justify-between border-b border-stone-100 px-6 py-4">
-        <h1 id={titleId} className="text-lg font-bold text-stone-900">
+      <div className="flex items-center justify-between border-b border-[#F1EFF9] px-6 py-4">
+        <h1 id={titleId} className="text-lg font-extrabold text-[#1C1B22]">
           {title}
         </h1>
         <form method="dialog">
@@ -102,7 +102,7 @@ export function ModalDialog({
             type="submit"
             value="close"
             aria-label="Đóng hộp thoại"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl text-stone-500 transition hover:bg-stone-100 hover:text-stone-900"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-[#484553] transition hover:bg-[#F5F6FB] hover:text-[#4731A8]"
           >
             ✕
           </button>

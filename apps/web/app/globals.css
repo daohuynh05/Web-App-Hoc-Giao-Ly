@@ -1,8 +1,30 @@
 @import "tailwindcss";
 
+@theme {
+  --color-brand-purple: #4731a8;
+  --color-brand-purple-dark: #301092;
+  --color-brand-purple-soft: #ede9fe;
+  --color-lavender-mist: #f5f6fb;
+  --color-eucharist-gold: #f5b536;
+  --color-eucharist-gold-bright: #fdba45;
+  --color-eucharist-cream: #fff7e4;
+  --color-eucharist-amber-text: #7f5700;
+  --color-mint-surface: #eaf8f0;
+  --color-mint-accent: #168053;
+  --color-surface-low: #f7f8fc;
+  --color-outline-ghost: #dcd8e8;
+  --color-ink-primary: #1c1b22;
+  --color-ink-secondary: #484553;
+
+  --font-headline: var(--font-plus-jakarta), "Be Vietnam Pro", system-ui, sans-serif;
+  --font-body: var(--font-be-vietnam), system-ui, sans-serif;
+  --font-mono: var(--font-fragment-mono), ui-monospace, monospace;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
+    font-family: var(--font-body);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -12,9 +34,16 @@
   }
 
   body {
-    background-color: #faf8f4;
-    color: #1c1917;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    background-color: #4731a8;
+    color: #1c1b22;
+    font-family: var(--font-body);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-headline);
   }
 
   /* Chuẩn Modern Web Guidance: Chặn cuộn nền cho native <dialog> mà không khóa html/body */
@@ -25,11 +54,11 @@
   dialog::backdrop {
     overflow: hidden;
     overscroll-behavior: contain;
-    background: rgb(28 25 23 / 0.55);
-    backdrop-filter: blur(3px);
+    background: rgb(26 0 99 / 0.5);
+    backdrop-filter: blur(4px);
   }
 
-  /* Tránh zoom iOS và đảm bảo vùng chạm >= 48px cho thiếu nhi & phụ huynh */
+  /* Tránh zoom iOS và đảm bảo vùng chạm >= 44-48px cho thiếu nhi */
   input,
   select,
   textarea {
@@ -40,48 +69,62 @@
   input:user-invalid,
   select:user-invalid,
   textarea:user-invalid {
-    border-color: #dc2626;
+    border-color: #ba1a1a;
   }
 
   :focus-visible {
-    outline: 3px solid #d97706;
+    outline: 3px solid #fdba45;
     outline-offset: 2px;
   }
 }
 
-/* Chuẩn Modern Web Guidance: Chỉ dấu trang hiện tại không chỉ dựa vào màu sắc */
-.nav-link[aria-current="page"] {
-  font-weight: 700;
-  color: #92400e;
-  background-color: #fef3c7;
-  box-shadow: inset 0 -3px 0 0 #d97706;
+/* Đổ bóng chuẩn DESIGN.md từ Stitch */
+.shadow-ambient {
+  box-shadow:
+    0 10px 28px -8px rgba(48, 16, 146, 0.08),
+    0 2px 6px -2px rgba(48, 16, 146, 0.04);
 }
 
-/* Chuẩn Modern Web Guidance: Tablist một hàng có gạch chân bằng border pseudo-element */
+.shadow-focal {
+  box-shadow:
+    0 18px 40px -12px rgba(71, 49, 168, 0.18),
+    0 6px 16px -4px rgba(217, 155, 38, 0.16);
+}
+
+.shadow-gold-glow {
+  box-shadow: 0 12px 26px -8px rgba(192, 133, 8, 0.35);
+}
+
+.active-halo {
+  box-shadow:
+    0 0 0 6px rgba(253, 186, 69, 0.34),
+    0 8px 20px -4px rgba(71, 49, 168, 0.32);
+}
+
+/* Chuẩn Modern Web Guidance: Tablist một hàng có chỉ báo hình dạng rõ ràng */
 .tntt-tablist {
   display: flex;
   overflow-x: auto;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+
+.tntt-tablist::-webkit-scrollbar {
+  display: none;
 }
 
 .tntt-tab {
   position: relative;
   flex: none;
-  min-height: 48px;
+  min-height: 44px;
 }
 
 .tntt-tab[aria-selected="true"] {
-  color: #92400e;
+  background-color: #4731a8;
+  color: #ffffff;
+  font-weight: 700;
 }
 
-.tntt-tab[aria-selected="true"]::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  border-block-end: 3px solid #d97706;
-}
-
-/* Chuẩn Modern Web Guidance: Bảng dữ liệu thích ứng bằng @container queries */
+/* Bảng dữ liệu thích ứng bằng @container queries */
 .responsive-table-region {
   overflow: auto;
   max-inline-size: 100%;
@@ -92,19 +135,6 @@
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-}
-
-.responsive-table thead {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 2;
-}
-
-.responsive-table tbody th {
-  position: sticky;
-  inset-inline-start: 0;
-  z-index: 1;
-  background: #ffffff;
 }
 
 @container (width < 640px) {
@@ -122,22 +152,16 @@
   }
 
   .responsive-table tr {
-    margin-block-end: 1rem;
-    border: 1px solid #e7e5e4;
-    border-radius: 1rem;
+    margin-block-end: 0.75rem;
+    border: 1px solid #dcd8e8;
+    border-radius: 1.125rem;
     overflow: hidden;
     background: #ffffff;
-  }
-
-  .responsive-table tbody th {
-    position: static;
-    background: #fef3c7;
-    border-block-end: 1px solid #fde68a;
   }
 
   .responsive-table td[data-label]::before {
     content: attr(data-label) ": ";
     font-weight: 600;
-    color: #57534e;
+    color: #484553;
   }
 }
