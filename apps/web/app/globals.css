@@ -1,0 +1,143 @@
+@import "tailwindcss";
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
+  body {
+    background-color: #faf8f4;
+    color: #1c1917;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  /* Chuẩn Modern Web Guidance: Chặn cuộn nền cho native <dialog> mà không khóa html/body */
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background: rgb(28 25 23 / 0.55);
+    backdrop-filter: blur(3px);
+  }
+
+  /* Tránh zoom iOS và đảm bảo vùng chạm >= 48px cho thiếu nhi & phụ huynh */
+  input,
+  select,
+  textarea {
+    font: inherit;
+    font-size: max(1rem, 1em);
+  }
+
+  input:user-invalid,
+  select:user-invalid,
+  textarea:user-invalid {
+    border-color: #dc2626;
+  }
+
+  :focus-visible {
+    outline: 3px solid #d97706;
+    outline-offset: 2px;
+  }
+}
+
+/* Chuẩn Modern Web Guidance: Chỉ dấu trang hiện tại không chỉ dựa vào màu sắc */
+.nav-link[aria-current="page"] {
+  font-weight: 700;
+  color: #92400e;
+  background-color: #fef3c7;
+  box-shadow: inset 0 -3px 0 0 #d97706;
+}
+
+/* Chuẩn Modern Web Guidance: Tablist một hàng có gạch chân bằng border pseudo-element */
+.tntt-tablist {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.tntt-tab {
+  position: relative;
+  flex: none;
+  min-height: 48px;
+}
+
+.tntt-tab[aria-selected="true"] {
+  color: #92400e;
+}
+
+.tntt-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid #d97706;
+}
+
+/* Chuẩn Modern Web Guidance: Bảng dữ liệu thích ứng bằng @container queries */
+.responsive-table-region {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+}
+
+.responsive-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.responsive-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+}
+
+.responsive-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: #ffffff;
+}
+
+@container (width < 640px) {
+  .responsive-table,
+  .responsive-table thead,
+  .responsive-table tbody,
+  .responsive-table tr,
+  .responsive-table th,
+  .responsive-table td {
+    display: block;
+  }
+
+  .responsive-table thead {
+    display: none;
+  }
+
+  .responsive-table tr {
+    margin-block-end: 1rem;
+    border: 1px solid #e7e5e4;
+    border-radius: 1rem;
+    overflow: hidden;
+    background: #ffffff;
+  }
+
+  .responsive-table tbody th {
+    position: static;
+    background: #fef3c7;
+    border-block-end: 1px solid #fde68a;
+  }
+
+  .responsive-table td[data-label]::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+    color: #57534e;
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "@tntt/video-pipeline",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "sample-storyboard": "node generate-storyboard.mjs"
+  }
+}

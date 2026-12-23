@@ -1,0 +1,72 @@
+name: Daily Supabase Postgres Backup
+
+on:
+  schedule:
+    # Chạy lúc 19:00 UTC mỗi ngày (02:00 sáng giờ Việt Nam)
+    # Vừa sao lưu dữ liệu phòng rủi ro gói Free, vừa giữ DB không bị tạm dừng sau 7 ngày
+    - cron: "0 19 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    name: pg_dump & Upload Backup Artifact
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check SUPABASE_DB_URL secret
+        id: check_secret
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Chưa cấu hình secret SUPABASE_DB_URL nên bỏ qua bước pg_dump."
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install PostgreSQL 17 client
+        if: steps.check_secret.outputs.enabled == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Dump database (schema + data)
+        if: steps.check_secret.outputs.enabled == 'true'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          TIMESTAMP=$(date -u +"%Y%m%dT%H%M%SZ")
+          mkdir -p backups
+          pg_dump "$SUPABASE_DB_URL" \
+            --no-owner \
+            --no-privileges \
+            --schema=public \
+            --format=custom \
+            --file="backups/tntt_backup_${TIMESTAMP}.dump"
+          gzip -9 "backups/tntt_backup_${TIMESTAMP}.dump"
+          ls -lh backups/
+
+      - name: Upload backup to GitHub Actions Artifacts (90 days retention)
+        if: steps.check_secret.outputs.enabled == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: supabase-db-backup-${{ github.run_number }}
+          path: backups/*.dump.gz
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Optional sync to Cloudflare R2 (S3 compatible, 10GB free)
+        if: steps.check_secret.outputs.enabled == 'true' && env.R2_ENDPOINT_URL != ''
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+        run: |
+          aws s3 cp backups/ "s3://${R2_BUCKET_NAME}/db-backups/" \
+            --recursive \
+            --endpoint-url "${R2_ENDPOINT_URL}"
